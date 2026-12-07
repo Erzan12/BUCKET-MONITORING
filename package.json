@@ -1,0 +1,23 @@
+{
+  "name": "fleetbucket-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FleetBucket — Maritime Bucket Monitoring & Vessel Assignment System (Next.js + NestJS + Prisma + Supabase Postgres)",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run start:dev --workspace=@fleetbucket/api",
+    "dev:web": "npm run dev --workspace=@fleetbucket/web",
+    "build:api": "npm run build --workspace=@fleetbucket/api",
+    "build:web": "npm run build --workspace=@fleetbucket/web",
+    "build": "npm run build:api && npm run build:web",
+    "db:generate": "npm run prisma:generate --workspace=@fleetbucket/api",
+    "db:migrate": "npm run prisma:migrate --workspace=@fleetbucket/api",
+    "db:push": "npm run prisma:push --workspace=@fleetbucket/api",
+    "db:seed": "npm run prisma:seed --workspace=@fleetbucket/api"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

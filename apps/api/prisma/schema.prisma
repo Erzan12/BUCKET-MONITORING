@@ -1,0 +1,131 @@
+// ============================================================================
+// FleetBucket — Prisma Relational Schema for Supabase PostgreSQL
+// ============================================================================
+// Tables: companies, vessels, buckets, transfer_logs
+// Supports Supabase Supavisor connection pooling (DATABASE_URL) + direct migrations (DIRECT_URL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum LocationType {
+  VESSEL
+  YARD
+  REPAIR_BAY
+
+  @@map("location_type")
+}
+
+enum BucketStatus {
+  DEPLOYED
+  AVAILABLE
+  MAINTENANCE
+  DAMAGED
+
+  @@map("bucket_status")
+}
+
+enum AuditEventType {
+  CREATED
+  TRANSFER
+  STATUS_UPDATE
+  EDITED
+  ARCHIVED
+  RESTORED
+
+  @@map("audit_event_type")
+}
+
+model Company {
+  id         Int      @id @default(autoincrement())
+  name       String   @unique
+  code       String   @unique
+  sortOrder  Int      @default(0) @map("sort_order")
+  isArchived Boolean  @default(false) @map("is_archived")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  vessels Vessel[]
+
+  @@index([sortOrder])
+  @@map("companies")
+}
+
+model Vessel {
+  id         Int      @id @default(autoincrement())
+  companyId  Int      @map("company_id")
+  name       String   @unique
+  vesselType String   @default("M/V") @map("vessel_type") // 'M/V' | 'M/T' | 'Barge' | 'Other'
+  callSign   String?  @default("") @map("call_sign")
+  isArchived Boolean  @default(false) @map("is_archived")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  buckets      Bucket[]
+  outgoingLogs TransferLog[] @relation("FromVesselLogs")
+  incomingLogs TransferLog[] @relation("ToVesselLogs")
+
+  @@index([companyId])
+  @@map("vessels")
+}
+
+model Bucket {
+  id           Int          @id @default(autoincrement())
+  bucketCode   String       @unique @map("bucket_code")
+  serialTag    String       @unique @map("serial_tag")
+  bucketType   String       @map("bucket_type")
+  capacityM3   Float        @map("capacity_m3")
+  tareWeightKg Int          @default(0) @map("tare_weight_kg")
+  locationType LocationType @default(YARD) @map("location_type")
+  vesselId     Int?         @map("vessel_id")
+  status       BucketStatus @default(AVAILABLE)
+  condition    String       @default("Good") // 'Good' | 'Fair' | 'Needs Repair' | 'Damaged'
+  notes        String       @default("")
+  isArchived   Boolean      @default(false) @map("is_archived")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  vessel       Vessel?       @relation(fields: [vesselId], references: [id], onDelete: Restrict)
+  transferLogs TransferLog[]
+
+  @@index([vesselId])
+  @@index([status])
+  @@index([locationType])
+  @@map("buckets")
+}
+
+model TransferLog {
+  id                Int            @id @default(autoincrement())
+  bucketId          Int            @map("bucket_id")
+  bucketCode        String         @map("bucket_code")
+  eventType         AuditEventType @map("event_type")
+  fromLocationType  LocationType?  @map("from_location_type")
+  fromVesselId      Int?           @map("from_vessel_id")
+  fromLocationLabel String         @map("from_location_label")
+  toLocationType    LocationType   @map("to_location_type")
+  toVesselId        Int?           @map("to_vessel_id")
+  toLocationLabel   String         @map("to_location_label")
+  transferDatetime  DateTime       @map("transfer_datetime")
+  condition         String
+  statusAfter       BucketStatus   @map("status_after")
+  authorizedBy      String         @map("authorized_by")
+  remarks           String         @default("")
+  createdAt         DateTime       @default(now()) @map("created_at")
+
+  bucket     Bucket  @relation(fields: [bucketId], references: [id], onDelete: Restrict)
+  fromVessel Vessel? @relation("FromVesselLogs", fields: [fromVesselId], references: [id], onDelete: Restrict)
+  toVessel   Vessel? @relation("ToVesselLogs", fields: [toVesselId], references: [id], onDelete: Restrict)
+
+  @@index([bucketId])
+  @@index([fromVesselId])
+  @@index([toVesselId])
+  @@index([transferDatetime(sort: Desc)])
+  @@map("transfer_logs")
+}
